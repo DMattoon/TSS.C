@@ -219,6 +219,10 @@ Esys_StartAuthSession_Async(
     return_state_if_error(r, _ESYS_STATE_INIT, "tpmKey unknown.");
     r = esys_GetResourceObject(esysContext, bind, &bindNode);
     return_state_if_error(r, _ESYS_STATE_INIT, "bind unknown.");
+    if (tpmKey == ESYS_TR_RH_NULL)
+        tpmKeyNode = NULL;
+    if (bind == ESYS_TR_RH_NULL)
+        bindNode = NULL;
     size_t authHash_size = 0;
     TSS2_RC r2;
     r2 = iesys_compute_encrypted_salt(esysContext, tpmKeyNode,
@@ -420,6 +424,10 @@ Esys_StartAuthSession_Finish(
         RSRC_NODE_T *tpmKeyNode;
         r = esys_GetResourceObject(esysContext, tpmKey, &tpmKeyNode);
         goto_if_error(r, "get resource", error_cleanup);
+        if (tpmKey == ESYS_TR_RH_NULL)
+            tpmKeyNode = NULL;
+        if (bind == ESYS_TR_RH_NULL)
+            bindNode = NULL;
 
         size_t keyHash_size = 0;
         size_t authHash_size = 0;
@@ -439,15 +447,13 @@ Esys_StartAuthSession_Finish(
             return r;
         }
 
-        /* Only compute the session key if there is a tpmKey and/or a bind object.
-        Otherwise the specification says the HMAC key is limited to the authValue */
-        if ((tpmKey != ESYS_TR_NONE) || (bind != ESYS_TR_NONE && bindNode != NULL))
-        {
+        /* Without a tpmKey or bind object, the session key is empty. */
+        if (tpmKeyNode != NULL || bindNode != NULL) {
             /* compute session key */
             size_t secret_size = 0;
-            if (tpmKey != ESYS_TR_NONE)
+            if (tpmKeyNode != NULL)
                 secret_size += keyHash_size;
-            if (bind != ESYS_TR_NONE && bindNode != NULL)
+            if (bindNode != NULL)
                 secret_size += bindNode->auth.size;
             /*
              * A non null pointer for secret is required by the subsequent functions,
@@ -458,14 +464,13 @@ Esys_StartAuthSession_Finish(
                 LOG_ERROR("Out of memory.");
                 return TSS2_ESYS_RC_MEMORY;
              }
-            if  (bind != ESYS_TR_NONE && bindNode != NULL
-                 && bindNode->auth.size > 0)
-                 memcpy(&secret[0], &bindNode->auth.buffer[0], bindNode->auth.size);
-            if (tpmKey != ESYS_TR_NONE)
-                memcpy(&secret[(bind == ESYS_TR_NONE || bindNode == NULL) ? 0
-                                   : bindNode->auth.size],
-                               &esysContext->salt.buffer[0], keyHash_size);
-            if (bind != ESYS_TR_NONE &&  bindNode != NULL)
+            if (bindNode != NULL && bindNode->auth.size > 0)
+                memcpy(&secret[0], &bindNode->auth.buffer[0],
+                       bindNode->auth.size);
+            if (tpmKeyNode != NULL)
+                memcpy(&secret[bindNode == NULL ? 0 : bindNode->auth.size],
+                       &esysContext->salt.buffer[0], keyHash_size);
+            if (bindNode != NULL)
                 iesys_compute_bound_entity(&bindNode->rsrc.name,
                                            &bindNode->auth,
                                            &sessionHandleNode->rsrc.misc.rsrc_session.bound_entity);

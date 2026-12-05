@@ -54,7 +54,7 @@ test_esys_get_random(ESYS_CONTEXT * esys_context)
         .mode = {.aes = TPM2_ALG_CFB}
     };
 
-    r = Esys_StartAuthSession(esys_context, ESYS_TR_NONE, ESYS_TR_NONE,
+    r = Esys_StartAuthSession(esys_context, ESYS_TR_RH_NULL, ESYS_TR_RH_NULL,
                               ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE,
                               NULL,
                               TPM2_SE_HMAC, &symmetric, TPM2_ALG_SHA1,

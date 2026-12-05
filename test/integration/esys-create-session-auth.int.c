@@ -239,6 +239,28 @@ test_esys_create_session_auth(ESYS_CONTEXT * esys_context)
                               sessionType, &symmetric, authHash, &session);
     goto_if_error(r, "Error during Esys_StartAuthSession", error);
 
+#if TEST_BOUND_SESSION
+    RSRC_NODE_T *session_node;
+    r = esys_GetResourceObject(esys_context, session, &session_node);
+    goto_if_error(r, "Error getting bound session resource", error);
+    if (session_node->rsrc.misc.rsrc_session.bound_entity.size == 0) {
+        LOG_ERROR("Bound session entity was not initialized");
+        goto error;
+    }
+
+    r = Esys_TRSess_SetAttributes(esys_context, session, TPMA_SESSION_AUDIT,
+                                  TPMA_SESSION_AUDIT);
+    goto_if_error(r, "Error enabling audit on bound session", error);
+    if (session_node->rsrc.misc.rsrc_session.bound_entity.size != 0) {
+        LOG_ERROR("Audit session retained its bound entity");
+        goto error;
+    }
+
+    r = Esys_TRSess_SetAttributes(esys_context, session, 0,
+                                  TPMA_SESSION_AUDIT);
+    goto_if_error(r, "Error disabling audit on session", error);
+#endif
+
 #ifdef TEST_ECC
     r = Esys_FlushContext(esys_context, primaryHandle_AuthSession);
     goto_if_error(r, "Error during FlushContext", error);
