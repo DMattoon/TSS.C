@@ -54,7 +54,7 @@ test_esys_get_random(ESYS_CONTEXT * esys_context)
         .mode = {.aes = TPM2_ALG_CFB}
     };
 
-    r = Esys_StartAuthSession(esys_context, ESYS_TR_NONE, ESYS_TR_NONE,
+    r = Esys_StartAuthSession(esys_context, ESYS_TR_RH_NULL, ESYS_TR_RH_NULL,
                               ESYS_TR_NONE, ESYS_TR_NONE, ESYS_TR_NONE,
                               NULL,
                               TPM2_SE_HMAC, &symmetric, TPM2_ALG_SHA1,
@@ -64,12 +64,17 @@ test_esys_get_random(ESYS_CONTEXT * esys_context)
         goto error;
     }
 
-    r = Esys_TRSess_SetAttributes(esys_context, session, TPMA_SESSION_AUDIT,
-                                  TPMA_SESSION_AUDIT);
-    if (r != TPM2_RC_SUCCESS) {
-        LOG_ERROR("SetAttributes on session FAILED! Response Code : 0x%x", r);
+    RSRC_NODE_T *session_node;
+    r = esys_GetResourceObject(esys_context, session, &session_node);
+    goto_if_error(r, "GetResourceObject for session", error_cleansession);
+    if (session_node->rsrc.misc.rsrc_session.sessionKey.size != 0) {
+        LOG_ERROR("RH_NULL session has a non-empty session key");
         goto error_cleansession;
     }
+
+    r = Esys_TRSess_SetAttributes(esys_context, session, TPMA_SESSION_AUDIT,
+                                  TPMA_SESSION_AUDIT);
+    goto_if_error(r, "SetAttributes on session", error_cleansession);
 
     r = Esys_GetRandom(esys_context, session, ESYS_TR_NONE, ESYS_TR_NONE, 48,
                        &randomBytes);
